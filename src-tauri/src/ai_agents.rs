@@ -60,11 +60,26 @@ pub struct AiAgentModelCapability {
 
 pub async fn get_ai_agent_model_catalog() -> Vec<AiAgentModelCapability> {
     let codex = tokio::task::spawn_blocking(crate::codex_cli::discover_models);
+    let cursor = tokio::task::spawn_blocking(crate::cursor_cli::discover_models);
     let mut capabilities = vec![claude_model_capability()];
     if let Ok(Ok(Ok(models))) = tokio::time::timeout(AI_AGENT_STATUS_PROBE_TIMEOUT, codex).await {
         if !models.is_empty() {
             capabilities.push(AiAgentModelCapability {
                 agent: AiAgentId::Codex,
+                models: models
+                    .into_iter()
+                    .map(|model| AiAgentModelOption {
+                        id: model.id,
+                        label: model.label,
+                    })
+                    .collect(),
+            });
+        }
+    }
+    if let Ok(Ok(Ok(models))) = tokio::time::timeout(AI_AGENT_STATUS_PROBE_TIMEOUT, cursor).await {
+        if !models.is_empty() {
+            capabilities.push(AiAgentModelCapability {
+                agent: AiAgentId::Cursor,
                 models: models
                     .into_iter()
                     .map(|model| AiAgentModelOption {

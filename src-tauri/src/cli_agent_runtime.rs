@@ -10,7 +10,6 @@ mod mcp_config;
 mod shell_env;
 mod windows_cmd_shim;
 
-#[cfg(test)]
 pub(crate) use line_stream::strip_ansi_codes;
 pub(crate) use line_stream::{run_ai_agent_line_stream, LineStreamProcess};
 pub(crate) use mcp_config::tolaria_node_mcp_server;
