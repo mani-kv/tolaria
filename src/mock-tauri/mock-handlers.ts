@@ -590,6 +590,14 @@ export const mockHandlers = {
         { id: 'gpt-5.6-terra', label: 'GPT-5.6 Terra' },
       ],
     },
+    {
+      agent: 'cursor',
+      models: [
+        { id: 'auto', label: 'Auto (default)' },
+        { id: 'gpt-5.3-codex', label: 'Codex 5.3' },
+        { id: 'claude-opus-4-8-thinking-high-fast', label: 'Opus 4.8 1M Thinking Fast' },
+      ],
+    },
   ]),
   get_agent_docs_path: () => '/mock/Tolaria/resources/agent-docs',
   get_vault_ai_guidance_status: () => ({ ...mockVaultAiGuidanceStatus }),
