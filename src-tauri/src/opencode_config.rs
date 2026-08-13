@@ -1,6 +1,7 @@
 use crate::ai_agents::AiAgentPermissionMode;
 use crate::cli_agent_runtime::EnvName;
 use crate::opencode_cli::AgentStreamRequest;
+use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -201,10 +202,27 @@ fn build_config(
     vault_paths: &[String],
     permission_mode: AiAgentPermissionMode,
 ) -> Result<String, String> {
+    let overlay = build_tolaria_overlay(vault_path, vault_paths, permission_mode)?;
+    let config = match permission_mode {
+        AiAgentPermissionMode::Safe => overlay,
+        AiAgentPermissionMode::PowerUser => {
+            merge_with_user_opencode_config(Path::new(vault_path), overlay)?
+        }
+    };
+
+    serde_json::to_string(&config)
+        .map_err(|error| format!("Failed to serialize opencode config: {error}"))
+}
+
+fn build_tolaria_overlay(
+    vault_path: &str,
+    vault_paths: &[String],
+    permission_mode: AiAgentPermissionMode,
+) -> Result<Value, String> {
     let mcp_server_path = crate::cli_agent_runtime::mcp_server_path_string()?;
     let vault_paths = crate::cli_agent_runtime::active_vault_paths_json(vault_path, vault_paths);
 
-    serde_json::to_string(&serde_json::json!({
+    Ok(serde_json::json!({
         "$schema": "https://opencode.ai/config.json",
         "permission": permission_config(permission_mode),
         "mcp": {
@@ -219,7 +237,63 @@ fn build_config(
             }
         }
     }))
-    .map_err(|error| format!("Failed to serialize opencode config: {error}"))
+}
+
+fn merge_with_user_opencode_config(vault_path: &Path, overlay: Value) -> Result<Value, String> {
+    let home = dirs::home_dir();
+    let custom_config = crate::cli_agent_runtime::env_value_from_process_or_user_shell(
+        EnvName::trusted("OPENCODE_CONFIG"),
+    );
+    let candidates =
+        config_file_candidates(home.as_deref(), vault_path, custom_config.as_deref());
+    let mut config = read_first_opencode_config(&candidates).unwrap_or_else(|| Value::Object(Map::new()));
+    merge_opencode_configs(&mut config, overlay);
+    Ok(config)
+}
+
+fn read_first_opencode_config(candidates: &[PathBuf]) -> Option<Value> {
+    for path in candidates {
+        let raw = match std::fs::read_to_string(path) {
+            Ok(raw) => raw,
+            Err(_) => continue,
+        };
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        if let Ok(config) = serde_json::from_str(trimmed) {
+            return Some(config);
+        }
+    }
+    None
+}
+
+fn merge_opencode_configs(base: &mut Value, overlay: Value) {
+    let Some(base_obj) = base.as_object_mut() else {
+        *base = overlay;
+        return;
+    };
+    let Some(overlay_obj) = overlay.as_object() else {
+        return;
+    };
+
+    for (key, overlay_value) in overlay_obj {
+        if key == "mcp" {
+            let mcp_entry = base_obj
+                .entry("mcp")
+                .or_insert_with(|| Value::Object(Map::new()));
+            if let (Some(mcp_obj), Some(overlay_mcp)) =
+                (mcp_entry.as_object_mut(), overlay_value.as_object())
+            {
+                for (server_name, server_config) in overlay_mcp {
+                    mcp_obj.insert(server_name.clone(), server_config.clone());
+                }
+            }
+            continue;
+        }
+
+        base_obj.insert(key.clone(), overlay_value.clone());
+    }
 }
 
 fn permission_config(permission_mode: AiAgentPermissionMode) -> serde_json::Value {
@@ -474,6 +548,116 @@ mod tests {
                 .unwrap()
                 .ends_with("index.js"));
         }
+    }
+
+    #[test]
+    fn merge_opencode_configs_preserves_existing_mcp_servers() {
+        let mut base = serde_json::json!({
+            "mcp": {
+                "github": {
+                    "type": "local",
+                    "command": ["github-mcp"],
+                    "enabled": true
+                }
+            }
+        });
+        let overlay = serde_json::json!({
+            "permission": { "bash": "allow" },
+            "mcp": {
+                "tolaria": {
+                    "type": "local",
+                    "command": ["node", "/mcp/index.js"],
+                    "enabled": true
+                }
+            }
+        });
+
+        merge_opencode_configs(&mut base, overlay);
+
+        assert_eq!(base["mcp"]["github"]["command"][0], "github-mcp");
+        assert_eq!(base["mcp"]["tolaria"]["command"][1], "/mcp/index.js");
+        assert_eq!(base["permission"]["bash"], "allow");
+    }
+
+    #[test]
+    fn read_first_opencode_config_skips_missing_and_invalid_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let valid = dir.path().join("opencode.json");
+        std::fs::write(&valid, r#"{"mcp":{"github":{"enabled":true}}}"#).unwrap();
+
+        let missing = dir.path().join("missing.json");
+        let candidates = vec![missing, valid.clone()];
+
+        let config = read_first_opencode_config(&candidates).unwrap();
+        assert_eq!(config["mcp"]["github"]["enabled"], true);
+    }
+
+    #[test]
+    fn power_user_config_merges_existing_mcp_servers() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join("opencode.json");
+        std::fs::write(
+            &config_path,
+            r#"{
+                "mcp": {
+                    "github": {
+                        "type": "local",
+                        "command": ["github-mcp"],
+                        "enabled": true
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let mut base = read_first_opencode_config(&[config_path]).unwrap();
+        let overlay = build_tolaria_overlay(
+            dir.path().to_str().unwrap(),
+            &[],
+            crate::ai_agents::AiAgentPermissionMode::PowerUser,
+        )
+        .unwrap();
+        merge_opencode_configs(&mut base, overlay);
+        let json = base;
+
+        assert_eq!(json["mcp"]["github"]["command"][0], "github-mcp");
+        assert_eq!(
+            json["mcp"]["tolaria"]["environment"]["VAULT_PATH"],
+            dir.path().to_str().unwrap()
+        );
+        assert_eq!(json["permission"]["bash"], "allow");
+        assert_eq!(json["permission"]["external_directory"], "deny");
+    }
+
+    #[test]
+    fn safe_mode_config_does_not_merge_existing_mcp_servers() {
+        let dir = tempfile::tempdir().unwrap();
+        let config_path = dir.path().join("opencode.json");
+        std::fs::write(
+            &config_path,
+            r#"{
+                "mcp": {
+                    "github": {
+                        "type": "local",
+                        "command": ["github-mcp"],
+                        "enabled": true
+                    }
+                }
+            }"#,
+        )
+        .unwrap();
+
+        let vault_path = dir.path().to_str().unwrap();
+        let config = build_config(
+            vault_path,
+            &[],
+            crate::ai_agents::AiAgentPermissionMode::Safe,
+        )
+        .unwrap();
+        let json: serde_json::Value = serde_json::from_str(&config).unwrap();
+
+        assert!(json["mcp"]["github"].is_null());
+        assert_eq!(json["mcp"]["tolaria"]["environment"]["VAULT_PATH"], vault_path);
     }
 
     #[test]

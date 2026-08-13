@@ -567,6 +567,7 @@ export const mockHandlers = {
     claude_code: { installed: false, version: null },
     codex: { installed: false, version: null },
     copilot: { installed: false, version: null },
+    cursor: { installed: false, version: null },
     opencode: { installed: false, version: null },
     pi: { installed: false, version: null },
     antigravity: { installed: false, version: null },

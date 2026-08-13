@@ -40,6 +40,7 @@ export async function installMockAiAgent(page: Page): Promise<void> {
         claude_code: { installed: true, version: 'mock' },
         codex: { installed: false, version: null },
         copilot: { installed: false, version: null },
+        cursor: { installed: false, version: null },
         opencode: { installed: false, version: null },
         pi: { installed: false, version: null },
         antigravity: { installed: false, version: null },

@@ -10,6 +10,7 @@ pub enum AiAgentId {
     ClaudeCode,
     Codex,
     Copilot,
+    Cursor,
     Opencode,
     Pi,
     #[serde(alias = "gemini")]
@@ -37,6 +38,7 @@ pub struct AiAgentsStatus {
     pub claude_code: AiAgentAvailability,
     pub codex: AiAgentAvailability,
     pub copilot: AiAgentAvailability,
+    pub cursor: AiAgentAvailability,
     pub opencode: AiAgentAvailability,
     pub pi: AiAgentAvailability,
     pub antigravity: AiAgentAvailability,
@@ -155,16 +157,18 @@ pub async fn get_ai_agents_status() -> AiAgentsStatus {
     let claude = tokio::task::spawn_blocking(availability_from_claude);
     let codex = tokio::task::spawn_blocking(crate::codex_cli::check_cli);
     let copilot = tokio::task::spawn_blocking(crate::copilot_cli::check_cli);
+    let cursor = tokio::task::spawn_blocking(crate::cursor_cli::check_cli);
     let opencode = tokio::task::spawn_blocking(crate::opencode_cli::check_cli);
     let pi = tokio::task::spawn_blocking(crate::pi_cli::check_cli);
     let antigravity = tokio::task::spawn_blocking(crate::antigravity_cli::check_cli);
     let kiro = tokio::task::spawn_blocking(crate::kiro_cli::check_cli);
     let hermes = tokio::task::spawn_blocking(crate::hermes_cli::check_cli);
 
-    let (claude, codex, copilot, opencode, pi, antigravity, kiro, hermes) = tokio::join!(
+    let (claude, codex, copilot, cursor, opencode, pi, antigravity, kiro, hermes) = tokio::join!(
         availability_or_missing(claude, AI_AGENT_STATUS_PROBE_TIMEOUT),
         availability_or_missing(codex, AI_AGENT_STATUS_PROBE_TIMEOUT),
         availability_or_missing(copilot, AI_AGENT_STATUS_PROBE_TIMEOUT),
+        availability_or_missing(cursor, AI_AGENT_STATUS_PROBE_TIMEOUT),
         availability_or_missing(opencode, AI_AGENT_STATUS_PROBE_TIMEOUT),
         availability_or_missing(pi, AI_AGENT_STATUS_PROBE_TIMEOUT),
         availability_or_missing(antigravity, AI_AGENT_STATUS_PROBE_TIMEOUT),
@@ -176,6 +180,7 @@ pub async fn get_ai_agents_status() -> AiAgentsStatus {
         claude_code: claude,
         codex,
         copilot,
+        cursor,
         opencode,
         pi,
         antigravity,
@@ -234,6 +239,7 @@ where
         AiAgentId::ClaudeCode => None,
         AiAgentId::Codex => Some(crate::codex_cli::run_agent_stream),
         AiAgentId::Copilot => Some(crate::copilot_cli::run_agent_stream),
+        AiAgentId::Cursor => Some(crate::cursor_cli::run_agent_stream),
         AiAgentId::Opencode => Some(crate::opencode_cli::run_agent_stream),
         AiAgentId::Pi => Some(crate::pi_cli::run_agent_stream),
         AiAgentId::Antigravity => Some(crate::antigravity_cli::run_agent_stream),
@@ -381,6 +387,7 @@ mod tests {
             status.claude_code.installed,
             status.codex.installed,
             status.copilot.installed,
+            status.cursor.installed,
             status.opencode.installed,
             status.pi.installed,
             status.antigravity.installed,

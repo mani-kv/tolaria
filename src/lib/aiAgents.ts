@@ -1,4 +1,4 @@
-export type AiAgentId = 'claude_code' | 'codex' | 'copilot' | 'opencode' | 'pi' | 'antigravity' | 'kiro' | 'hermes'
+export type AiAgentId = 'claude_code' | 'codex' | 'copilot' | 'cursor' | 'opencode' | 'pi' | 'antigravity' | 'kiro' | 'hermes'
 type LegacyAiAgentId = 'gemini'
 type AiAgentsStatusPayload = Partial<Record<AiAgentId | LegacyAiAgentId, { installed?: boolean | null; version?: string | null }>>
 
@@ -39,6 +39,12 @@ export const AI_AGENT_DEFINITIONS: readonly AiAgentDefinition[] = [
     label: 'GitHub Copilot',
     shortLabel: 'Copilot',
     installUrl: 'https://docs.github.com/en/copilot/how-tos/copilot-cli/set-up-copilot-cli/install-copilot-cli',
+  },
+  {
+    id: 'cursor',
+    label: 'Cursor Agent',
+    shortLabel: 'Cursor',
+    installUrl: 'https://cursor.com/docs/cli/installation',
   },
   {
     id: 'opencode',
