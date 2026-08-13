@@ -1,9 +1,10 @@
-import { Copy, Cube, Monitor, Moon, Sun, X } from '@phosphor-icons/react'
+import { ArrowsClockwise as RefreshCw, CircleNotch as Loader2, Copy, Cube, Monitor, Moon, Sun, X } from '@phosphor-icons/react'
 import {
   AI_AGENT_DEFINITIONS,
   createMissingAiAgentsStatus,
   getAiAgentAvailability,
   getAiAgentDefinition,
+  isAiAgentsStatusChecking,
   resolveDefaultAiAgent,
   type AiAgentId,
   type AiAgentsStatus,
@@ -76,6 +77,7 @@ interface SettingsPanelProps {
   open: boolean
   settings: Settings
   aiAgentsStatus?: AiAgentsStatus
+  onRefreshAiAgentsStatus?: () => void
   initialSectionId?: string | null
   locale?: AppLocale
   systemLocale?: AppLocale
@@ -149,6 +151,7 @@ interface SettingsBodyProps {
   aiFeaturesEnabled: boolean
   setAiFeaturesEnabled: (value: boolean) => void
   aiAgentsStatus: AiAgentsStatus
+  onRefreshAiAgentsStatus?: () => void
   defaultAiAgent: AiAgentId
   setDefaultAiAgent: (value: AiAgentId) => void
   defaultAiTarget: string
@@ -309,7 +312,7 @@ function applyThemeModeSelection(value: ThemeMode): void {
 }
 
 export function SettingsPanel(options: SettingsPanelProps) {
-  const { open, settings, aiAgentsStatus = createMissingAiAgentsStatus(), initialSectionId = null, locale = 'en', systemLocale = locale, onSave, onCopyMcpConfig, vaults = [], defaultWorkspacePath = null, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault = true, vaultPath = '', explicitOrganizationEnabled = true, onSaveExplicitOrganization, onClose } = options
+  const { open, settings, aiAgentsStatus = createMissingAiAgentsStatus(), onRefreshAiAgentsStatus, initialSectionId = null, locale = 'en', systemLocale = locale, onSave, onCopyMcpConfig, vaults = [], defaultWorkspacePath = null, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault = true, vaultPath = '', explicitOrganizationEnabled = true, onSaveExplicitOrganization, onClose } = options
   if (!open) return null
   const initialDraft = createSettingsDraft(settings, explicitOrganizationEnabled)
 
@@ -318,6 +321,7 @@ export function SettingsPanel(options: SettingsPanelProps) {
       key={JSON.stringify(initialDraft)}
       settings={settings}
       aiAgentsStatus={aiAgentsStatus}
+      onRefreshAiAgentsStatus={onRefreshAiAgentsStatus}
       initialDraft={initialDraft}
       initialSectionId={initialSectionId}
       locale={locale}
@@ -426,7 +430,7 @@ function useSettingsPanelInteractions(options: {
 }
 
 function SettingsPanelInner(options: SettingsPanelInnerProps) {
-  const { settings, aiAgentsStatus, initialDraft, initialSectionId, systemLocale, onSave, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault, vaultPath, onSaveExplicitOrganization, onClose } = options
+  const { settings, aiAgentsStatus, onRefreshAiAgentsStatus, initialDraft, initialSectionId, systemLocale, onSave, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, isGitVault, vaultPath, onSaveExplicitOrganization, onClose } = options
   const backdropRef = useRef<HTMLDivElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const { draft, updateDraft, handleGitignoredVisibilityChange, handleAllNotesFileVisibilityChange, handleThemeModeChange, handleSave } = useSettingsDraftActions({ initialDraft, onClose, onSave, onSaveExplicitOrganization, settings })
@@ -462,6 +466,7 @@ function SettingsPanelInner(options: SettingsPanelInnerProps) {
           isGitVault={isGitVault}
           vaultPath={vaultPath}
           aiAgentsStatus={aiAgentsStatus}
+          onRefreshAiAgentsStatus={onRefreshAiAgentsStatus}
           onCopyMcpConfig={onCopyMcpConfig}
           vaults={vaults ?? []}
           defaultWorkspacePath={defaultWorkspacePath}
@@ -525,6 +530,7 @@ interface SettingsBodyFromDraftProps {
   isGitVault: boolean
   vaultPath: string
   aiAgentsStatus: AiAgentsStatus
+  onRefreshAiAgentsStatus?: () => void
   onCopyMcpConfig?: () => void
   vaults: VaultOption[]
   defaultWorkspacePath?: string | null
@@ -538,7 +544,7 @@ interface SettingsBodyFromDraftProps {
 }
 
 function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
-  const { t, draft, locale, systemLocale, updateDraft, isGitVault, vaultPath, aiAgentsStatus, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, setThemeMode, setHideGitignoredFiles, setAllNotesFileVisibility } = options
+  const { t, draft, locale, systemLocale, updateDraft, isGitVault, vaultPath, aiAgentsStatus, onRefreshAiAgentsStatus, onCopyMcpConfig, vaults, defaultWorkspacePath, onRemoveVault, onReorderVaults, onSetDefaultWorkspace, onUpdateWorkspaceIdentity, setThemeMode, setHideGitignoredFiles, setAllNotesFileVisibility } = options
   return (
     <SettingsBody
       t={t}
@@ -567,6 +573,7 @@ function SettingsBodyFromDraft(options: SettingsBodyFromDraftProps) {
       aiFeaturesEnabled={draft.aiFeaturesEnabled}
       setAiFeaturesEnabled={(value) => updateDraft('aiFeaturesEnabled', value)}
       aiAgentsStatus={aiAgentsStatus}
+      onRefreshAiAgentsStatus={onRefreshAiAgentsStatus}
       defaultAiAgent={draft.defaultAiAgent}
       setDefaultAiAgent={(value) => updateDraft('defaultAiAgent', value)}
       defaultAiTarget={draft.defaultAiTarget}
@@ -721,7 +728,7 @@ function SettingsContentSections(options: SettingsBodyProps) {
 }
 
 function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
-  const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, setAiModelProviders, onCopyMcpConfig, explicitOrganization, setExplicitOrganization, crashReporting, setCrashReporting, analytics, setAnalytics } = options
+  const { t, autoAdvanceInboxAfterOrganize, setAutoAdvanceInboxAfterOrganize, aiFeaturesEnabled, setAiFeaturesEnabled, aiAgentsStatus, onRefreshAiAgentsStatus, defaultAiAgent, setDefaultAiAgent, defaultAiTarget, setDefaultAiTarget, aiModelProviders, setAiModelProviders, onCopyMcpConfig, explicitOrganization, setExplicitOrganization, crashReporting, setCrashReporting, analytics, setAnalytics } = options
   return (
     <>
       <SettingsSection id={SETTINGS_SECTION_IDS.ai}>
@@ -730,6 +737,7 @@ function SettingsAgentWorkflowSections(options: SettingsBodyProps) {
           aiFeaturesEnabled={aiFeaturesEnabled}
           setAiFeaturesEnabled={setAiFeaturesEnabled}
           aiAgentsStatus={aiAgentsStatus}
+          onRefreshAiAgentsStatus={onRefreshAiAgentsStatus}
           defaultAiAgent={defaultAiAgent}
           setDefaultAiAgent={setDefaultAiAgent}
           defaultAiTarget={defaultAiTarget}
@@ -974,6 +982,7 @@ function AiAgentSettingsSection(
   | 'aiFeaturesEnabled'
   | 'setAiFeaturesEnabled'
   | 'aiAgentsStatus'
+  | 'onRefreshAiAgentsStatus'
   | 'defaultAiAgent'
   | 'setDefaultAiAgent'
   | 'defaultAiTarget'
@@ -988,6 +997,7 @@ function AiAgentSettingsSection(
     aiFeaturesEnabled,
     setAiFeaturesEnabled,
     aiAgentsStatus,
+    onRefreshAiAgentsStatus,
     defaultAiAgent,
     setDefaultAiAgent,
     defaultAiTarget,
@@ -1043,6 +1053,7 @@ function AiAgentSettingsSection(
           <AiTargetManagementTabs
             t={t}
             aiAgentsStatus={aiAgentsStatus}
+            onRefreshAiAgentsStatus={onRefreshAiAgentsStatus}
             aiModelProviders={aiModelProviders}
             setAiModelProviders={setAiModelProviders}
             onCopyMcpConfig={onCopyMcpConfig}
@@ -1056,12 +1067,14 @@ function AiAgentSettingsSection(
 function AiTargetManagementTabs({
   t,
   aiAgentsStatus,
+  onRefreshAiAgentsStatus,
   aiModelProviders,
   setAiModelProviders,
   onCopyMcpConfig,
 }: {
   t: Translate
   aiAgentsStatus: AiAgentsStatus
+  onRefreshAiAgentsStatus?: () => void
   aiModelProviders: AiModelProvider[]
   setAiModelProviders: (value: AiModelProvider[]) => void
   onCopyMcpConfig?: () => void
@@ -1074,7 +1087,11 @@ function AiTargetManagementTabs({
         <TabsTrigger value="api">{t('settings.aiAgents.apiGroup')}</TabsTrigger>
       </TabsList>
       <TabsContent value="agents" className="space-y-3">
-        <AiAgentsInstalledSection t={t} aiAgentsStatus={aiAgentsStatus} />
+        <AiAgentsInstalledSection
+          t={t}
+          aiAgentsStatus={aiAgentsStatus}
+          onRefresh={onRefreshAiAgentsStatus}
+        />
         {onCopyMcpConfig ? <CopyMcpConfigButton t={t} onCopyMcpConfig={onCopyMcpConfig} /> : null}
       </TabsContent>
       <TabsContent value="local">
@@ -1104,11 +1121,40 @@ function CopyMcpConfigButton({ t, onCopyMcpConfig }: { t: Translate; onCopyMcpCo
   )
 }
 
-function AiAgentsInstalledSection({ t, aiAgentsStatus }: { t: Translate; aiAgentsStatus: AiAgentsStatus }) {
+function AiAgentsInstalledSection({
+  t,
+  aiAgentsStatus,
+  onRefresh,
+}: {
+  t: Translate
+  aiAgentsStatus: AiAgentsStatus
+  onRefresh?: () => void
+}) {
+  const checking = isAiAgentsStatusChecking(aiAgentsStatus)
+
   return (
     <div className="rounded-md border border-border bg-card p-3">
-      <div className="text-sm font-medium text-foreground">{t('settings.aiAgents.installedTitle')}</div>
-      <div className="mt-1 text-xs leading-5 text-muted-foreground">{t('settings.aiAgents.installedDescription')}</div>
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <div className="text-sm font-medium text-foreground">{t('settings.aiAgents.installedTitle')}</div>
+          <div className="mt-1 text-xs leading-5 text-muted-foreground">{t('settings.aiAgents.installedDescription')}</div>
+        </div>
+        {onRefresh ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="shrink-0 gap-2"
+            onClick={onRefresh}
+            disabled={checking}
+            aria-label={t('settings.aiAgents.refreshAria')}
+            data-testid="settings-refresh-ai-agents"
+          >
+            {checking ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
+            {t('settings.aiAgents.refresh')}
+          </Button>
+        ) : null}
+      </div>
       <div className="mt-3 grid grid-cols-2 gap-2">
         {AI_AGENT_DEFINITIONS.map((definition) => {
           const status = getAiAgentAvailability(aiAgentsStatus, definition.id)

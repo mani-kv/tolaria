@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type MutableRefObject } from 'react'
 import { invoke } from '@tauri-apps/api/core'
 import { isTauri, mockInvoke } from '../mock-tauri'
 import {
@@ -25,9 +25,20 @@ interface UseAiAgentsStatusOptions {
   enabled?: boolean
 }
 
+export interface UseAiAgentsStatusResult {
+  statuses: AiAgentsStatus
+  refresh: () => void
+}
+
 type IdleHandle =
   | { kind: 'idle'; id: number }
   | { kind: 'timeout'; id: ReturnType<typeof setTimeout> }
+
+interface ProbeSession {
+  cancelled: boolean
+  timeoutId: ReturnType<typeof setTimeout> | null
+  idleHandle: IdleHandle | null
+}
 
 function tauriCall<T>(command: string): Promise<T> {
   return isTauri() ? invoke<T>(command) : mockInvoke<T>(command)
@@ -53,9 +64,79 @@ function cancelIdle(handle: IdleHandle): void {
   clearTimeout(handle.id)
 }
 
-export function useAiAgentsStatus(options?: UseAiAgentsStatusOptions): AiAgentsStatus {
+function cancelProbeSession(session: ProbeSession | null): void {
+  if (!session) return
+  session.cancelled = true
+  if (session.timeoutId !== null) {
+    clearTimeout(session.timeoutId)
+    session.timeoutId = null
+  }
+  if (session.idleHandle !== null) {
+    cancelIdle(session.idleHandle)
+    session.idleHandle = null
+  }
+}
+
+function scheduleAgentStatusProbe(
+  probeSessionRef: MutableRefObject<ProbeSession | null>,
+  applyStatuses: (status: AiAgentsStatus) => void,
+  defer: boolean,
+): void {
+  cancelProbeSession(probeSessionRef.current)
+
+  const session: ProbeSession = {
+    cancelled: false,
+    timeoutId: null,
+    idleHandle: null,
+  }
+  probeSessionRef.current = session
+
+  const clearProbeTimeout = () => {
+    if (session.timeoutId === null) return
+    clearTimeout(session.timeoutId)
+    session.timeoutId = null
+  }
+
+  const fire = () => {
+    if (session.cancelled) return
+
+    session.timeoutId = setTimeout(() => {
+      if (!session.cancelled) {
+        applyStatuses(createMissingAiAgentsStatus())
+      }
+    }, AI_AGENTS_STATUS_PROBE_TIMEOUT_MS)
+
+    tauriCall<RawAiAgentsStatus>('get_ai_agents_status')
+      .then((result) => {
+        clearProbeTimeout()
+        if (!session.cancelled) {
+          applyStatuses(normalizeAiAgentsStatus(result))
+        }
+      })
+      .catch(() => {
+        clearProbeTimeout()
+        if (!session.cancelled) {
+          applyStatuses(createMissingAiAgentsStatus())
+        }
+      })
+  }
+
+  if (defer) {
+    session.idleHandle = scheduleIdle(fire)
+  } else {
+    fire()
+  }
+}
+
+export function useAiAgentsStatus(options?: UseAiAgentsStatusOptions): UseAiAgentsStatusResult {
   const enabled = options?.enabled ?? true
   const [statuses, setStatuses] = useState<AiAgentsStatus>(createCheckingAiAgentsStatus())
+  const probeSessionRef = useRef<ProbeSession | null>(null)
+
+  const scheduleProbe = useCallback((defer: boolean) => {
+    if (!enabled) return
+    scheduleAgentStatusProbe(probeSessionRef, setStatuses, defer)
+  }, [enabled])
 
   useEffect(() => {
     if (!enabled) {
@@ -65,50 +146,17 @@ export function useAiAgentsStatus(options?: UseAiAgentsStatusOptions): AiAgentsS
       return
     }
 
-    let cancelled = false
-    let timeoutId: ReturnType<typeof setTimeout> | null = null
-
-    const clearProbeTimeout = () => {
-      if (timeoutId === null) return
-      clearTimeout(timeoutId)
-      timeoutId = null
-    }
-
-    const fire = () => {
-      if (cancelled) return
-
-      timeoutId = setTimeout(() => {
-        if (!cancelled) {
-          setStatuses(createMissingAiAgentsStatus())
-        }
-      }, AI_AGENTS_STATUS_PROBE_TIMEOUT_MS)
-
-      tauriCall<RawAiAgentsStatus>('get_ai_agents_status')
-        .then((result) => {
-          clearProbeTimeout()
-          if (!cancelled) {
-            setStatuses(normalizeAiAgentsStatus(result))
-          }
-        })
-        .catch(() => {
-          clearProbeTimeout()
-          if (!cancelled) {
-            setStatuses(createMissingAiAgentsStatus())
-          }
-        })
-    }
-
-    // Defer the probe so it does not run on the cold-start critical path.
-    // requestIdleCallback is unavailable in WKWebView (Tauri's macOS web view),
-    // so fall back to setTimeout(0).
-    const handle = scheduleIdle(fire)
-
+    scheduleProbe(true)
     return () => {
-      cancelled = true
-      clearProbeTimeout()
-      cancelIdle(handle)
+      cancelProbeSession(probeSessionRef.current)
+      probeSessionRef.current = null
     }
-  }, [enabled])
+  }, [enabled, scheduleProbe])
 
-  return statuses
+  const refresh = useCallback(() => {
+    setStatuses(createCheckingAiAgentsStatus())
+    scheduleProbe(false)
+  }, [scheduleProbe])
+
+  return { statuses, refresh }
 }

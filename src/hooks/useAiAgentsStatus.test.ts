@@ -50,20 +50,20 @@ describe('useAiAgentsStatus', () => {
 
       const { result } = renderHook(() => useAiAgentsStatus())
 
-      expectStatuses(result.current, 'checking')
+      expectStatuses(result.current.statuses, 'checking')
 
       // The probe is deferred via requestIdleCallback / setTimeout(0). With
       // real timers the deferred callback fires on the next event-loop tick.
       await waitFor(() => {
-        expect(result.current.claude_code).toEqual({ status: 'installed', version: '1.0.20' })
-        expect(result.current.codex).toEqual({ status: 'missing', version: null })
-        expect(result.current.copilot).toEqual({ status: 'installed', version: '1.0.58' })
-        expect(result.current.cursor).toEqual({ status: 'installed', version: '2026.03.11' })
-        expect(result.current.opencode).toEqual({ status: 'installed', version: '0.3.1' })
-        expect(result.current.pi).toEqual({ status: 'installed', version: '0.70.2' })
-        expect(result.current.antigravity).toEqual({ status: 'installed', version: 'Antigravity CLI 1.0.0' })
-        expect(result.current.kiro).toEqual({ status: 'installed', version: '0.4.0' })
-        expect(result.current.hermes).toEqual({ status: 'installed', version: 'Hermes Agent 0.16.0' })
+        expect(result.current.statuses.claude_code).toEqual({ status: 'installed', version: '1.0.20' })
+        expect(result.current.statuses.codex).toEqual({ status: 'missing', version: null })
+        expect(result.current.statuses.copilot).toEqual({ status: 'installed', version: '1.0.58' })
+        expect(result.current.statuses.cursor).toEqual({ status: 'installed', version: '2026.03.11' })
+        expect(result.current.statuses.opencode).toEqual({ status: 'installed', version: '0.3.1' })
+        expect(result.current.statuses.pi).toEqual({ status: 'installed', version: '0.70.2' })
+        expect(result.current.statuses.antigravity).toEqual({ status: 'installed', version: 'Antigravity CLI 1.0.0' })
+        expect(result.current.statuses.kiro).toEqual({ status: 'installed', version: '0.4.0' })
+        expect(result.current.statuses.hermes).toEqual({ status: 'installed', version: 'Hermes Agent 0.16.0' })
       })
     })
 
@@ -73,8 +73,30 @@ describe('useAiAgentsStatus', () => {
       const { result } = renderHook(() => useAiAgentsStatus())
 
       await waitFor(() => {
-        expectStatuses(result.current, 'missing')
+        expectStatuses(result.current.statuses, 'missing')
       })
+    })
+
+    it('re-runs the probe when refresh is called', async () => {
+      mockInvoke.mockResolvedValue(installedStatusResponse())
+
+      const { result } = renderHook(() => useAiAgentsStatus())
+
+      await waitFor(() => {
+        expect(result.current.statuses.claude_code.status).toBe('installed')
+      })
+      expect(mockInvoke).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        result.current.refresh()
+      })
+
+      expectStatuses(result.current.statuses, 'checking')
+
+      await waitFor(() => {
+        expect(result.current.statuses.claude_code.status).toBe('installed')
+      })
+      expect(mockInvoke).toHaveBeenCalledTimes(2)
     })
   })
 
@@ -97,7 +119,7 @@ describe('useAiAgentsStatus', () => {
       expect(mockInvoke).not.toHaveBeenCalled()
       // Status stays in initial 'checking' state because no consumer renders it
       // when the gate is off, so it does not need to be reset.
-      expect(result.current.claude_code.status).toBe('checking')
+      expect(result.current.statuses.claude_code.status).toBe('checking')
     })
 
     it('defers the probe until the next idle callback / timeout tick', async () => {
@@ -157,13 +179,30 @@ describe('useAiAgentsStatus', () => {
         await vi.advanceTimersByTimeAsync(0)
       })
       expect(mockInvoke).toHaveBeenCalledWith('get_ai_agents_status')
-      expectStatuses(result.current, 'checking')
+      expectStatuses(result.current.statuses, 'checking')
 
       await act(async () => {
         await vi.advanceTimersByTimeAsync(AI_AGENTS_STATUS_PROBE_TIMEOUT_MS + 1)
       })
 
-      expectStatuses(result.current, 'missing')
+      expectStatuses(result.current.statuses, 'missing')
+    })
+
+    it('runs refresh immediately without idle deferral', async () => {
+      mockInvoke.mockResolvedValue(installedStatusResponse())
+
+      const { result } = renderHook(() => useAiAgentsStatus({ enabled: true }))
+
+      await act(async () => {
+        await vi.runAllTimersAsync()
+      })
+      expect(mockInvoke).toHaveBeenCalledTimes(1)
+
+      act(() => {
+        result.current.refresh()
+      })
+
+      expect(mockInvoke).toHaveBeenCalledTimes(2)
     })
   })
 })

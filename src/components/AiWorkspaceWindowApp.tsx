@@ -243,7 +243,7 @@ export function AiWorkspaceWindowApp() {
     aiWorkspaceWindowSharedContextSnapshot,
   )
   const { settings, loaded: settingsLoaded, saveSettings } = useSettings()
-  const aiAgentsStatus = useAiAgentsStatus()
+  const { statuses: aiAgentsStatus } = useAiAgentsStatus()
   const aiFeaturesEnabled = areAiFeaturesEnabled(settings)
   const preferences = useAppPreferences({
     aiAgentsStatus,
