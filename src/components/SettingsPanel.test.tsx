@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { SettingsPanel } from './SettingsPanel'
 import type { Settings } from '../types'
 import { THEME_MODE_STORAGE_KEY } from '../lib/themeMode'
-import type { AiAgentsStatus } from '../lib/aiAgents'
+import { createCheckingAiAgentsStatus, type AiAgentsStatus } from '../lib/aiAgents'
 import type { VaultOption } from './StatusBar'
 
 const { trackEventMock, registerEscapeSurfaceMock, unregisterEscapeSurfaceMock } = vi.hoisted(() => ({
@@ -205,6 +205,48 @@ describe('SettingsPanel', () => {
     expect(screen.getByDisplayValue('Gemini')).toBeInTheDocument()
     expect(screen.getByDisplayValue('https://generativelanguage.googleapis.com/v1beta/openai')).toBeInTheDocument()
     expect(screen.getByPlaceholderText('gemini-2.5-flash')).toBeInTheDocument()
+  })
+
+  it('calls onRefreshAiAgentsStatus when the refresh button is clicked', () => {
+    const onRefreshAiAgentsStatus = vi.fn()
+    render(
+      <SettingsPanel
+        open={true}
+        settings={{ ...emptySettings, ai_features_enabled: true }}
+        aiAgentsStatus={{
+          claude_code: { status: 'installed', version: '2.1.18' },
+          codex: { status: 'missing', version: null },
+          copilot: { status: 'missing', version: null },
+          cursor: { status: 'missing', version: null },
+          opencode: { status: 'missing', version: null },
+          pi: { status: 'missing', version: null },
+          antigravity: { status: 'missing', version: null },
+          kiro: { status: 'missing', version: null },
+          hermes: { status: 'missing', version: null },
+        }}
+        onRefreshAiAgentsStatus={onRefreshAiAgentsStatus}
+        onSave={onSave}
+        onClose={onClose}
+      />
+    )
+
+    fireEvent.click(screen.getByTestId('settings-refresh-ai-agents'))
+    expect(onRefreshAiAgentsStatus).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables refresh while agent status is checking', () => {
+    render(
+      <SettingsPanel
+        open={true}
+        settings={{ ...emptySettings, ai_features_enabled: true }}
+        aiAgentsStatus={createCheckingAiAgentsStatus()}
+        onRefreshAiAgentsStatus={vi.fn()}
+        onSave={onSave}
+        onClose={onClose}
+      />
+    )
+
+    expect(screen.getByTestId('settings-refresh-ai-agents')).toBeDisabled()
   })
 
   it('supports API key storage for local model providers', async () => {
