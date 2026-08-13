@@ -181,7 +181,11 @@ fn agent_args_with_tool_policy(
         "--include-partial-messages".into(),
         "--mcp-config".into(),
         mcp_config(&req.vault_path, &req.vault_paths)?,
-        "--strict-mcp-config".into(),
+    ]);
+    if uses_strict_mcp_config(req.permission_mode) {
+        args.push("--strict-mcp-config".into());
+    }
+    args.extend([
         "--permission-mode".into(),
         "acceptEdits".into(),
         policy.tool_flag.into(),
@@ -220,6 +224,10 @@ fn append_non_empty_arg_pair(args: &mut Vec<String>, flag: &str, value: Option<&
 
 fn stdin_prompt(message: &str, system_prompt: Option<&str>) -> String {
     crate::cli_agent_runtime::build_prompt(message, system_prompt)
+}
+
+fn uses_strict_mcp_config(permission_mode: AiAgentPermissionMode) -> bool {
+    matches!(permission_mode, AiAgentPermissionMode::Safe)
 }
 
 fn mcp_config(vault_path: &str, vault_paths: &[String]) -> Result<String, String> {
@@ -577,7 +585,8 @@ mod tests {
         ))
         .unwrap();
 
-        assert_args_contain!(args, ["--strict-mcp-config"]);
+        assert_args_lack!(args, ["--strict-mcp-config"]);
+        assert_args_contain!(args, ["--mcp-config"]);
         assert_args_contain!(args, ["Read,Edit,MultiEdit,Write,Glob,Grep,LS,Bash"]);
         assert_args_lack!(args, ["--dangerously-skip-permissions"]);
     }

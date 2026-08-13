@@ -33,6 +33,7 @@ test('vault guidance restore command recovers missing managed guidance', async (
           claude_code: { installed: false, version: null },
           codex: { installed: true, version: '1.2.3' },
           copilot: { installed: false, version: null },
+          cursor: { installed: false, version: null },
           opencode: { installed: false, version: null },
           pi: { installed: false, version: null },
           antigravity: { installed: false, version: null },

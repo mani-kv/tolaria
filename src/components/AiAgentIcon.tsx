@@ -21,6 +21,7 @@ const AI_AGENT_ICON_SOURCES: ReadonlyArray<{ agent: AiAgentId; source: string }>
   { agent: 'claude_code', source: '/ai-agent-icons/claude-code.svg' },
   { agent: 'codex', source: '/ai-agent-icons/codex.svg' },
   { agent: 'copilot', source: '/ai-agent-icons/copilot.svg' },
+  { agent: 'cursor', source: '/ai-agent-icons/cursor.svg' },
   { agent: 'opencode', source: '/ai-agent-icons/opencode.svg' },
   { agent: 'pi', source: '/ai-agent-icons/pi.svg' },
   { agent: 'antigravity', source: '/ai-agent-icons/gemini.svg' },

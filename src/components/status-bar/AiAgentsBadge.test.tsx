@@ -14,6 +14,7 @@ const installedStatuses = {
   claude_code: { status: 'installed' as const, version: '1.0.20' },
   codex: { status: 'installed' as const, version: '0.37.0' },
   copilot: { status: 'installed' as const, version: '1.0.58' },
+  cursor: { status: 'installed' as const, version: '2026.03.11' },
   opencode: { status: 'installed' as const, version: '0.3.1' },
   pi: { status: 'installed' as const, version: '0.70.2' },
   antigravity: { status: 'installed' as const, version: '0.5.1' },

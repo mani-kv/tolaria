@@ -14,6 +14,10 @@ mod claude_invocation;
 mod cli_agent_runtime;
 pub mod codex_cli;
 mod commands;
+pub mod cursor_cli;
+mod cursor_config;
+mod cursor_discovery;
+mod cursor_events;
 pub mod copilot_cli;
 mod copilot_discovery;
 #[cfg(desktop)]

@@ -19,10 +19,10 @@ The mode must be visible at the point of use, must not mutate global CLI setting
 The AI panel header displays the current mode and offers a compact Vault Safe / Power User control that is disabled while an agent run is active. Changing the mode preserves the transcript and inserts a local transcript marker.
 
 Adapter mappings remain conservative:
-- Claude Code Safe keeps `acceptEdits`, strict Tolaria MCP config, and file/search/edit tools only; Power User adds Bash to the allowed tool list without using `--dangerously-skip-permissions`.
-- Codex keeps the active-vault `workspace-write` sandbox and `--ask-for-approval never` in both modes.
-- OpenCode uses transient `OPENCODE_CONFIG_CONTENT`; Safe denies bash and external directories, while Power User allows bash but still denies external directories.
-- Pi receives the mode on the adapter request path; both modes currently use the same transient MCP adapter config.
+- Claude Code Safe keeps `acceptEdits`, strict Tolaria-only MCP config, and file/search/edit tools only; Power User adds Bash to the allowed tool list, drops `--strict-mcp-config` so globally configured MCP servers remain available, and still avoids `--dangerously-skip-permissions`.
+- Codex keeps the active-vault `workspace-write` sandbox and `--ask-for-approval never` in both modes; transient Tolaria MCP config is additive, so globally configured MCP servers remain available in both modes.
+- OpenCode uses transient `OPENCODE_CONFIG_CONTENT`; Safe denies bash and external directories and keeps Tolaria-only MCP, while Power User allows bash, still denies external directories, and merges the user's OpenCode MCP config with Tolaria's overlay.
+- Pi receives the mode on the adapter request path; both modes currently use the same transient MCP adapter config seeded from the user's Pi agent directory.
 
 ## Options Considered
 

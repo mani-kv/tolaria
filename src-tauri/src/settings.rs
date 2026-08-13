@@ -8,6 +8,7 @@ const SUPPORTED_DEFAULT_AI_AGENTS: &[&str] = &[
     "claude_code",
     "codex",
     "copilot",
+    "cursor",
     "opencode",
     "pi",
     "antigravity",
@@ -634,10 +635,19 @@ mod tests {
     #[test]
     fn test_invalid_default_ai_agent_is_filtered() {
         let loaded = save_and_reload(Settings {
-            default_ai_agent: Some("cursor".to_string()),
+            default_ai_agent: Some("unknown-agent".to_string()),
             ..Default::default()
         });
         assert!(loaded.default_ai_agent.is_none());
+    }
+
+    #[test]
+    fn test_cursor_default_ai_agent_is_preserved() {
+        let loaded = normalize_settings(Settings {
+            default_ai_agent: Some("cursor".to_string()),
+            ..Default::default()
+        });
+        assert_eq!(loaded.default_ai_agent.as_deref(), Some("cursor"));
     }
 
     #[test]

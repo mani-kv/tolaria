@@ -374,6 +374,7 @@ async function installFixtureVaultInitScript({ page, vaultPath, isGitRepo, folde
           claude_code: availability('claude_code'),
           codex: availability('codex'),
           copilot: availability('copilot'),
+          cursor: availability('cursor'),
           opencode: availability('opencode'),
           pi: availability('pi'),
           antigravity: availability('antigravity'),

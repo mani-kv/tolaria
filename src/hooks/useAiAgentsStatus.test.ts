@@ -19,6 +19,7 @@ function installedStatusResponse() {
     claude_code: { installed: true, version: '1.0.20' },
     codex: { installed: false, version: null },
     copilot: { installed: true, version: '1.0.58' },
+    cursor: { installed: true, version: '2026.03.11' },
     opencode: { installed: true, version: '0.3.1' },
     pi: { installed: true, version: '0.70.2' },
     antigravity: { installed: true, version: 'Antigravity CLI 1.0.0' },
@@ -57,6 +58,7 @@ describe('useAiAgentsStatus', () => {
         expect(result.current.claude_code).toEqual({ status: 'installed', version: '1.0.20' })
         expect(result.current.codex).toEqual({ status: 'missing', version: null })
         expect(result.current.copilot).toEqual({ status: 'installed', version: '1.0.58' })
+        expect(result.current.cursor).toEqual({ status: 'installed', version: '2026.03.11' })
         expect(result.current.opencode).toEqual({ status: 'installed', version: '0.3.1' })
         expect(result.current.pi).toEqual({ status: 'installed', version: '0.70.2' })
         expect(result.current.antigravity).toEqual({ status: 'installed', version: 'Antigravity CLI 1.0.0' })

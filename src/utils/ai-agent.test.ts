@@ -48,6 +48,7 @@ describe('buildAgentSystemPrompt', () => {
     const prompt = buildAgentSystemPrompt({ agent: 'codex', permissionMode: 'power_user' })
     expect(prompt).toContain('Power User mode is active')
     expect(prompt).toContain('Local shell commands are available')
+    expect(prompt).toContain('globally configured MCP servers are also available')
     expect(prompt).not.toContain('not available in Vault Safe')
   })
 
